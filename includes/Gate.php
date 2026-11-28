@@ -147,11 +147,13 @@ class Gate {
 			$this->log( 'pass', $trigger, [ 'via' => 'cookie', 'kind' => $pass['kind'] ] + ( $fresh ? [ 'fresh' => 1 ] : [] ) );
 			return null;
 		}
-		if ( self::ipInList( $ip, $this->c['allowIps'] ) ) {
+		if ( $trigger === 'test' ) {
+			// A test address is there to see the check, so its exemptions are skipped.
+		} elseif ( self::ipInList( $ip, $this->c['allowIps'] ) ) {
 			$this->log( 'pass', $trigger, [ 'via' => 'allow' ] );
 			return null;
 		}
-		$crawler = $this->crawler( $ip );
+		$crawler = $trigger === 'test' ? null : $this->crawler( $ip );
 		if ( $crawler !== null ) {
 			$this->log( 'pass', $trigger, [ 'via' => 'crawler', 'crawler' => $crawler ] );
 			return null;

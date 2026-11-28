@@ -43,7 +43,7 @@ Any of these turns the gate on:
 | `$wgWikiGateLoadThreshold` | The 1 or 5 minute load average of the server reaches this value. Pick something clearly above a normal busy day, for example twice the number of CPU cores. `0` disables it. |
 | `$wgWikiGateStateFile` | A JSON file written by your own detector, `{"state":"storm","through":1790000000}`. `through` is the Unix time the detector last looked. The file is ignored once it is older than `$wgWikiGateStateMaxAge` seconds (default 180), so a dead detector never leaves the gate on. |
 | `$wgWikiGateAlways` | `true` keeps the gate on permanently. |
-| `$wgWikiGateTestIps` | Addresses that always see a storm, for trying the gate yourself. |
+| `$wgWikiGateTestIps` | Addresses that always see a storm and are checked even when they are on the allow list, for trying the gate yourself. |
 
 ### Search engines
 

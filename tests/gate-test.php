@@ -73,6 +73,8 @@ check( 'api is not gated', $gate( [], $srv( '203.0.113.9', 'GET', '/api.php' ) )
 check( 'plain POST is not gated', $gate( [], $srv( '203.0.113.9', 'POST' ) )->decide( [], [ 'wpSave' => 1 ], [] ) === null );
 check( 'test address sees a storm', $gate( [ 'always' => false, 'testIps' => [ '203.0.113.9' ] ], $srv( '203.0.113.9' ) )->decide( [], [], [] ) !== null );
 
+check( 'test address is checked even when allowed', $gate( [ 'always' => false, 'testIps' => [ '10.9.9.9' ] ], $srv( '10.9.9.9' ) )->decide( [], [], [] ) !== null );
+
 // State file
 $state = "$tmp/state.json";
 $st = static fn ( $s, $through ) => file_put_contents( $state, json_encode( [ 'state' => $s, 'through' => $through ] ) );

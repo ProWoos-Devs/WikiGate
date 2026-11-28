@@ -133,6 +133,8 @@ php tests/gate-test.php          # gate logic, plain PHP
 python3 tests/integration.py     # MediaWiki + nginx page cache in Docker, needs Node.js
 ```
 
+The integration test passes on MediaWiki 1.39.17, 1.43.12 and 1.46.3. To run it against another version, set `WIKIGATE_TEST_IMAGE`, for example `WIKIGATE_TEST_IMAGE=mediawiki:1.43-fpm-alpine`.
+
 ## License
 
 GPL-2.0-or-later. Developed by [ProWoos](https://prowoos.com).

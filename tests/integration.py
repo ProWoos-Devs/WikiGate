@@ -3,12 +3,12 @@
 
 Needs Docker and Node.js. Run: python3 tests/integration.py
 """
-import http.client, json, re, secrets, subprocess, sys, tempfile, time
+import http.client, json, os, re, secrets, subprocess, sys, tempfile, time
 from pathlib import Path
 from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parent.parent
-IMAGE = "mediawiki:1.46.3-fpm-alpine"
+IMAGE = os.environ.get("WIKIGATE_TEST_IMAGE", "mediawiki:1.46.3-fpm-alpine")
 HOST = "wiki.example.org"
 BASEDIR = "/var/www/html:/tmp:/usr/share/php:/dev:/var/gate"
 
@@ -76,7 +76,10 @@ def main():
            "-v", f"{tmp}/php.ini:/usr/local/etc/php/conf.d/zzz-test.ini:ro", IMAGE)
         made.append(name)
         sh("docker", "exec", name, "sh", "-c", "mkdir -p /var/gate /tmp/db && chown www-data /var/gate /tmp/db")
-        sh("docker", "exec", "-u", "www-data", name, "php", "maintenance/run.php", "install",
+        # maintenance/run.php arrived in MediaWiki 1.40
+        runner = sh("docker", "exec", name, "sh", "-c", "test -f maintenance/run.php && echo new || echo old").strip()
+        sh("docker", "exec", "-u", "www-data", name, "php",
+           *(["maintenance/run.php", "install"] if runner == "new" else ["maintenance/install.php"]),
            "--dbtype", "sqlite", "--dbpath", "/tmp/db", "--server", "http://" + HOST,
            "--scriptpath", "", "--pass", password, "GateTest", "Admin")
         base = sh("docker", "exec", name, "cat", "LocalSettings.php") + '\n$wgArticlePath = "/wiki/$1";\n'

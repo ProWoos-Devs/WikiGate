@@ -1,0 +1,6 @@
+{
+	"@metadata": {
+		"authors": [ "Rafael Minuesa" ]
+	},
+	"wikigate-desc": "Muestra a los lectores anónimos una breve comprobación del navegador antes de ver páginas mientras el wiki sufre una tormenta de rastreadores"
+}

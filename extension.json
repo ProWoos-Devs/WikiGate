@@ -1,0 +1,106 @@
+{
+	"name": "WikiGate",
+	"version": "0.1.0",
+	"author": [
+		"Rafael Minuesa",
+		"ProWoos"
+	],
+	"url": "https://www.mediawiki.org/wiki/Extension:WikiGate",
+	"descriptionmsg": "wikigate-desc",
+	"license-name": "GPL-2.0-or-later",
+	"type": "antispam",
+	"requires": {
+		"MediaWiki": ">= 1.39.0"
+	},
+	"MessagesDirs": {
+		"WikiGate": [
+			"i18n"
+		]
+	},
+	"AutoloadNamespaces": {
+		"MediaWiki\\Extension\\WikiGate\\": "includes/"
+	},
+	"callback": "MediaWiki\\Extension\\WikiGate\\Hooks::onRegistration",
+	"HookHandlers": {
+		"main": {
+			"class": "MediaWiki\\Extension\\WikiGate\\Hooks"
+		}
+	},
+	"Hooks": {
+		"BeforeInitialize": "main"
+	},
+	"config": {
+		"WikiGateMode": {
+			"value": "observe",
+			"description": "off, observe (log what would be challenged) or enforce."
+		},
+		"WikiGateSecret": {
+			"value": null,
+			"description": "Signing secret. Null derives one from $wgSecretKey."
+		},
+		"WikiGateAlways": {
+			"value": false,
+			"description": "Treat every moment as a storm."
+		},
+		"WikiGateStateFile": {
+			"value": null,
+			"description": "JSON file {\"state\":\"storm\",\"through\":<unix time>} written by an external detector."
+		},
+		"WikiGateStateMaxAge": {
+			"value": 180,
+			"description": "Seconds after which the state file is ignored."
+		},
+		"WikiGateLoadThreshold": {
+			"value": 0,
+			"description": "Storm when the 1 or 5 minute load average reaches this value. 0 disables."
+		},
+		"WikiGatePassLifetime": {
+			"value": 86400,
+			"description": "Seconds a pass stays valid."
+		},
+		"WikiGateBindIp": {
+			"value": true,
+			"description": "Bind a pass to the client network (/16 for IPv4, /48 for IPv6)."
+		},
+		"WikiGateCookieName": {
+			"value": "wikigate_pass"
+		},
+		"WikiGateAllowIps": {
+			"value": [ "127.0.0.1", "::1" ],
+			"description": "Addresses or CIDR ranges that are never challenged."
+		},
+		"WikiGateRangesFile": {
+			"value": null,
+			"description": "JSON file with verified crawler ranges, written by maintenance/updateCrawlerRanges.php."
+		},
+		"WikiGateClientIpHeader": {
+			"value": null,
+			"description": "$_SERVER key holding the client address when REMOTE_ADDR is a trusted proxy, for example HTTP_X_REAL_IP."
+		},
+		"WikiGateTestIps": {
+			"value": [],
+			"description": "Addresses for which a storm is always simulated."
+		},
+		"WikiGateStatus": {
+			"value": 200,
+			"description": "HTTP status of the challenge page."
+		},
+		"WikiGateFormPerMinute": {
+			"value": 30,
+			"description": "Passes per minute granted through the no-JavaScript form (needs APCu). 0 removes the limit."
+		},
+		"WikiGateLogFile": {
+			"value": null,
+			"description": "File that receives one JSON line per decision taken during a storm."
+		},
+		"WikiGateLang": {
+			"value": null,
+			"description": "Language of the challenge page. Null uses $wgLanguageCode."
+		},
+		"WikiGateMessages": {
+			"value": [],
+			"description": "Overrides for the challenge page texts: title, checking, continue, button, cookies, busy."
+		}
+	},
+	"manifest_version": 2
+}

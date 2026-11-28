@@ -121,6 +121,7 @@ jq -r '[.decision, .via // "-"] | @tsv' wikigate.log | sort | uniq -c
 ## Limits
 
 - A pass can be copied to another client on the same network until it expires.
+- With `$wgWikiGateBindIp` on, the page, its script and the reload must come from the same network. That is what defeats crawlers that send every request through a different proxy. A reader whose connection really does change address between those requests is asked again and can use the button.
 - The check proves JavaScript and cookies, nothing more. A headless browser passes.
 - Clients without cookies cannot pass. They see a message asking to allow them.
 - In observe mode nothing is issued, so the log shows how often the rule would apply, not how many readers would complete the check.

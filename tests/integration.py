@@ -46,9 +46,11 @@ server {
 def sh(*args, stdin=None):
     return subprocess.run(args, input=stdin, text=True, check=True, stdout=subprocess.PIPE).stdout.strip()
 
-def solve_with_node(html):
-    """Run the page's own script in Node with a minimal fake browser."""
-    script = re.search(r"<script>(.*?)</script>", html, re.S).group(1)
+def solve_with_node(html, fetch):
+    """Download the check script as a browser would and run it in Node with a minimal fake browser."""
+    src = re.search(r'<script src="([^"]+)"', html).group(1).replace("&amp;", "&")
+    assert "wikigate_form" in html and not re.search(r"document\.cookie", html), "the page must not solve inline"
+    script = fetch(src)
     harness = """
 var jar='';var reloaded=false;
 (function(document,navigator,sessionStorage,location){
@@ -133,7 +135,8 @@ def main():
             r2, html2 = req("/wiki/" + n("Cold"))
             assert "wikigate_form" in html2 and r2.getheader("X-Cache-Status") != "HIT", "challenge was cached"
 
-            cookie = solve_with_node(html)
+            cookie = solve_with_node(html, lambda src: req(src)[1])
+            assert "document.cookie" not in req("/index.php?wikigate_js=1.zz")[1]
             r, page = req("/wiki/Main_Page", cookie=cookie)
             assert r.status == 200 and "wikigate_form" not in page and "MediaWiki" in page, label
             assert "wikigate_form" in req("/wiki/" + n("Net"), cookie=cookie, ip="198.18.0.1")[1], "pass left its network"

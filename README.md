@@ -15,6 +15,8 @@ Per-address rate limits do not help against a swarm that uses a hundred thousand
 - Only page views (`index.php`, `GET` or `HEAD`, `action=view`) are checked. Editing, the API, `load.php`, feeds, diffs and history are left alone.
 - Observe mode logs what would have been challenged without changing any response, so it can be measured first.
 
+The check page downloads one small script from the wiki, and only that script carries what is needed to build the pass. Scrapers that run a headless browser but block every sub-request, a common way to save bandwidth, therefore fail too.
+
 WikiGate is not a CAPTCHA and does not stop a crawler that drives a real browser. It is meant for the common case of bulk HTML scrapers.
 
 ## Requirements
@@ -110,7 +112,7 @@ One JSON line per decision taken during a storm. No addresses, URLs or cookie va
 {"at":1790000001,"mode":"enforce","decision":"pass","trigger":"load","via":"cookie","kind":"j","fresh":1,"us":95}
 ```
 
-`decision` is `challenge`, `would_challenge` (observe mode) or `pass`. `via` says why a request passed: `cookie`, `allow`, `crawler` or `form`. `kind` is `j` for a JavaScript pass, `f` for the button and `u` for a logged-in user. `fresh` marks the first request after a pass was issued, which makes it a count of completed checks. `us` is the time the gate took, in microseconds.
+`decision` is `challenge`, `would_challenge` (observe mode), `script` (a check page downloaded its script) or `pass`. `via` says why a request passed: `cookie`, `allow`, `crawler` or `form`. `kind` is `j` for a JavaScript pass, `f` for the button and `u` for a logged-in user. `fresh` marks the first request after a pass was issued, which makes it a count of completed checks. `us` is the time the gate took, in microseconds.
 
 ```sh
 jq -r '[.decision, .via // "-"] | @tsv' wikigate.log | sort | uniq -c

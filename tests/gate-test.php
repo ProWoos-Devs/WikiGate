@@ -10,8 +10,11 @@ function check( string $name, bool $ok ): void {
 	echo ( $ok ? 'ok   ' : 'FAIL ' ) . $name . "\n";
 	$fails += $ok ? 0 : 1;
 }
-function solve( string $page ): string {
-	preg_match( '/\}\)\((\{.*\})\);/', $page, $m );
+function solve( string $page, ?Gate $gate = null, string $ip = '203.0.113.9' ): string {
+	global $base;
+	preg_match( '/wikigate_js=([0-9]+\.[0-9a-f]+)"/', $page, $t );
+	$gate ??= new Gate( $base, [], 1800000000 );
+	preg_match( '/\}\)\((\{.*\})\);/', $gate->script( $t[1], $ip, false ), $m );
 	$c = json_decode( $m[1], true );
 	for ( $i = 0; ; $i++ ) {
 		if ( ( hexdec( hash( 'fnv1a32', $c['o'] . ':' . $i ) ) & $c['k'] ) === 0 ) {
@@ -43,13 +46,13 @@ $g = $gate( [], $srv( '203.0.113.9' ) );
 $a = $g->decide( [ 'title' => 'Page' ], [], [] );
 check( 'anonymous view is challenged', ( $a['type'] ?? '' ) === 'challenge' );
 $html = page( $g, $a );
-check( 'page has form and script', str_contains( $html, 'wikigate_form' ) && str_contains( $html, '<script>' ) );
+check( 'page has form and script', str_contains( $html, 'wikigate_form' ) && str_contains( $html, 'wikigate_js=' ) && !str_contains( $html, hash_hmac( 'sha256', 'x', 'y' ) ) );
 $cookie = solve( $html );
 check( 'solved pass is accepted', $gate( [], $srv( '203.0.113.200' ) )->decide( [], [], [ 'wikigate_pass' => $cookie ] ) === null );
 check( 'pass from another network is refused', $gate( [], $srv( '198.51.100.1' ) )->decide( [], [], [ 'wikigate_pass' => $cookie ] ) !== null );
 check( 'pass without binding travels', ( function () use ( $gate, $srv ) {
 	$g = $gate( [ 'bindIp' => false ], $srv( '203.0.113.9' ) );
-	$c = solve( page( $g, $g->decide( [], [], [] ) ) );
+	$c = solve( page( $g, $g->decide( [], [], [] ) ), $g );
 	return $gate( [ 'bindIp' => false ], $srv( '198.51.100.1' ) )->decide( [], [], [ 'wikigate_pass' => $c ] ) === null;
 } )() );
 check( 'expired pass is refused', $gate( [], $srv( '203.0.113.9' ), $now + 86401 )->decide( [], [], [ 'wikigate_pass' => $cookie ] ) !== null );
@@ -74,6 +77,13 @@ check( 'plain POST is not gated', $gate( [], $srv( '203.0.113.9', 'POST' ) )->de
 check( 'test address sees a storm', $gate( [ 'always' => false, 'testIps' => [ '203.0.113.9' ] ], $srv( '203.0.113.9' ) )->decide( [], [], [] ) !== null );
 
 check( 'test address is checked even when allowed', $gate( [ 'always' => false, 'testIps' => [ '10.9.9.9' ] ], $srv( '10.9.9.9' ) )->decide( [], [], [] ) !== null );
+
+$g = $gate( [], $srv( '203.0.113.9' ) );
+$a = $g->decide( [ 'wikigate_js' => '1800086400.0123456789abcdef' ], [], [] );
+check( 'script request is answered', ( $a['type'] ?? '' ) === 'script' && str_contains( $g->script( $a['token'], $a['ip'], false ), 'document.cookie' ) );
+check( 'script with a far expiry is refused', $g->script( '1900000000.0123456789abcdef', '203.0.113.9', false ) === '/* expired */' );
+check( 'script with a bad nonce is refused', $g->script( '1800086400.zz', '203.0.113.9', false ) === '/* expired */' );
+check( 'page does not carry the signature', !preg_match( '/[0-9a-f]{32}"?\}/', preg_replace( '/name="wikigate_form" value="[^"]+"/', '', $html ) ) );
 
 // State file
 $state = "$tmp/state.json";

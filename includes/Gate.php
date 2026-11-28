@@ -122,6 +122,10 @@ class Gate {
 		if ( $script !== 'index.php' ) {
 			return null;
 		}
+		if ( $method === 'GET' && isset( $get['wikigate_js'] ) && $mode === 'enforce' ) {
+			$this->log( 'script', 'check' );
+			return [ 'type' => 'script', 'token' => (string)$get['wikigate_js'], 'ip' => $this->clientIp() ];
+		}
 		if ( $method === 'POST' && isset( $post['wikigate_form'] ) && $mode === 'enforce' ) {
 			return $this->form( (string)$post['wikigate_form'] );
 		}
@@ -374,6 +378,11 @@ class Gate {
 			header( 'Location: ' . $location, true, 303 );
 			return;
 		}
+		if ( $action['type'] === 'script' ) {
+			header( 'Content-Type: application/javascript; charset=UTF-8' );
+			echo $this->script( $action['token'], $action['ip'], $https );
+			return;
+		}
 		http_response_code( (int)$this->c['status'] );
 		header( 'Content-Type: text/html; charset=UTF-8' );
 		if ( $action['head'] ) {
@@ -382,14 +391,40 @@ class Gate {
 		echo $this->page( $action['ip'], $https, !empty( $action['busy'] ) );
 	}
 
-	public function page( string $ip, bool $https, bool $busy ): string {
-		$exp = (string)( $this->now + (int)$this->c['passLifetime'] );
-		$nonce = bin2hex( random_bytes( 8 ) );
-		$js = json_encode( [
+	/** The script that completes the check. Requested by the check page. */
+	public function script( string $token, string $ip, bool $https ): string {
+		[ $exp, $nonce ] = array_pad( explode( '.', $token, 2 ), 2, '' );
+		if ( !ctype_digit( $exp ) || !ctype_xdigit( $nonce ) || strlen( $nonce ) !== 16
+			|| (int)$exp <= $this->now || (int)$exp > $this->now + (int)$this->c['passLifetime'] + 60
+		) {
+			return '/* expired */';
+		}
+		$c = json_encode( [
 			'n' => $this->c['cookieName'], 'e' => $exp, 'o' => $nonce,
 			'm' => $this->mac( 'j', $exp, $nonce, $ip ), 'k' => self::WORK_MASK,
 			'a' => (int)$this->c['passLifetime'], 's' => $https,
-		], JSON_HEX_TAG | JSON_HEX_AMP );
+		] );
+		return <<<JS
+(function(c){
+var tries=0;try{tries=+sessionStorage.getItem('wikigate')||0;sessionStorage.setItem('wikigate',tries+1);}catch(e){}
+function fail(){document.getElementById('wikigate-cookies').hidden=false;}
+if(tries>2||!navigator.cookieEnabled){fail();return;}
+function h(s){var x=0x811c9dc5;for(var i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,0x01000193)>>>0;}return x;}
+for(var i=0;i<5000000;i++){if((h(c.o+':'+i)&c.k)===0){
+document.cookie=c.n+'=j.'+c.e+'.'+c.o+'.'+i+'.'+c.m+'; path=/; max-age='+c.a+'; SameSite=Lax'+(c.s?'; Secure':'');
+if(document.cookie.indexOf(c.n+'=')===-1){fail();return;}
+location.reload();return;}}
+fail();
+})($c);
+JS;
+	}
+
+	public function page( string $ip, bool $https, bool $busy ): string {
+		$exp = (string)( $this->now + (int)$this->c['passLifetime'] );
+		$nonce = bin2hex( random_bytes( 8 ) );
+		// The signature of the pass is only handed out with the script, so a client
+		// that runs inline code but never downloads scripts cannot build a pass.
+		$src = ( $this->server['SCRIPT_NAME'] ?? '/index.php' ) . "?wikigate_js=$exp.$nonce";
 		$issued = (string)$this->now;
 		$form = "f.$issued.$nonce." . $this->mac( 'form', $issued, $nonce, $ip );
 		$h = static fn ( string $s ): string => htmlspecialchars( $s, ENT_QUOTES, 'UTF-8' );
@@ -421,19 +456,7 @@ $note
 <button type="submit">{$h( $this->text( 'button' ) )}</button>
 </form>
 </main>
-<script>
-(function(c){
-var tries=0;try{tries=+sessionStorage.getItem('wikigate')||0;sessionStorage.setItem('wikigate',tries+1);}catch(e){}
-function fail(){document.getElementById('wikigate-cookies').hidden=false;}
-if(tries>2||!navigator.cookieEnabled){fail();return;}
-function h(s){var x=0x811c9dc5;for(var i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,0x01000193)>>>0;}return x;}
-for(var i=0;i<5000000;i++){if((h(c.o+':'+i)&c.k)===0){
-document.cookie=c.n+'=j.'+c.e+'.'+c.o+'.'+i+'.'+c.m+'; path=/; max-age='+c.a+'; SameSite=Lax'+(c.s?'; Secure':'');
-if(document.cookie.indexOf(c.n+'=')===-1){fail();return;}
-location.reload();return;}}
-fail();
-})($js);
-</script>
+<script src="{$h( $src )}" async></script>
 </body>
 </html>
 HTML;
